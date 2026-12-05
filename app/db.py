@@ -8,6 +8,7 @@ from pathlib import Path
 AGENT_STATUSES = ("aktif", "sibuk", "istirahat", "nonaktif")
 TASK_STATUSES = ("antre", "berjalan", "selesai", "gagal")
 PRIORITIES = ("rendah", "normal", "tinggi", "darurat")
+PLATFORMS = ("instagram", "facebook", "tiktok", "youtube", "website", "lainnya")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -32,6 +33,20 @@ CREATE TABLE IF NOT EXISTS tasks (
     due_date TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS content_metrics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    posted_at TEXT NOT NULL DEFAULT '',
+    views INTEGER NOT NULL DEFAULT 0,
+    reach INTEGER NOT NULL DEFAULT 0,
+    likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    shares INTEGER NOT NULL DEFAULT 0,
+    saves INTEGER NOT NULL DEFAULT 0,
+    recorded_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -239,3 +254,81 @@ class Manager:
             "total_tasks": sum(counts("tasks", TASK_STATUSES).values()),
             "activity": activity,
         }
+
+
+    # ---------- content metrics (analitik sah) ----------
+    def add_metric(self, data: dict) -> dict:
+        platform = self._check((data.get("platform") or "").lower(),
+                               PLATFORMS, "platform")
+        title = (data.get("title") or "").strip()
+        if not title:
+            raise ValueError("title wajib diisi")
+        numbers = {}
+        for field in ("views", "reach", "likes", "comments", "shares", "saves"):
+            value = int(data.get(field) or 0)
+            if value < 0:
+                raise ValueError(f"{field} tidak boleh negatif")
+            numbers[field] = value
+        cur = self.conn.execute(
+            """INSERT INTO content_metrics
+               (platform, title, url, posted_at, views, reach, likes,
+                comments, shares, saves, recorded_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (platform, title, data.get("url", ""), data.get("posted_at", ""),
+             numbers["views"], numbers["reach"], numbers["likes"],
+             numbers["comments"], numbers["shares"], numbers["saves"], _now()),
+        )
+        self._log(f"Metrik konten dicatat: {platform} - {title}")
+        self.conn.commit()
+        row = self.conn.execute(
+            "SELECT * FROM content_metrics WHERE id = ?", (cur.lastrowid,)
+        ).fetchone()
+        return dict(row)
+
+    def list_metrics(self) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM content_metrics ORDER BY views DESC, id DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def analytics(self) -> dict:
+        per_platform = [dict(r) for r in self.conn.execute(
+            """SELECT platform, COUNT(*) AS posts, SUM(views) AS views,
+                      SUM(reach) AS reach, SUM(likes) AS likes,
+                      SUM(comments) AS comments, SUM(shares) AS shares,
+                      SUM(saves) AS saves,
+                      ROUND(AVG(views), 1) AS avg_views
+               FROM content_metrics GROUP BY platform
+               ORDER BY views DESC""")]
+        top = [dict(r) for r in self.conn.execute(
+            "SELECT * FROM content_metrics ORDER BY views DESC LIMIT 10")]
+        # Jam posting terbaik dari posted_at format ISO (YYYY-MM-DDTHH:MM)
+        hours: dict[int, list[int]] = {}
+        for row in self.conn.execute(
+                "SELECT posted_at, views FROM content_metrics "
+                "WHERE length(posted_at) >= 13"):
+            try:
+                hour = int(row["posted_at"][11:13])
+            except ValueError:
+                continue
+            hours.setdefault(hour, []).append(row["views"])
+        best_hours = sorted(
+            ({"hour": h, "posts": len(v),
+              "avg_views": round(sum(v) / len(v), 1)}
+             for h, v in hours.items()),
+            key=lambda x: x["avg_views"], reverse=True)[:5]
+        totals = dict(self.conn.execute(
+            """SELECT COUNT(*) AS posts, COALESCE(SUM(views),0) AS views,
+                      COALESCE(SUM(reach),0) AS reach,
+                      COALESCE(SUM(likes),0) AS likes,
+                      COALESCE(SUM(comments),0) AS comments,
+                      COALESCE(SUM(shares),0) AS shares,
+                      COALESCE(SUM(saves),0) AS saves
+               FROM content_metrics""").fetchone())
+        # Engagement rate = (likes+comments+shares+saves)/views
+        totals["engagement_rate"] = (
+            round(100 * (totals["likes"] + totals["comments"]
+                         + totals["shares"] + totals["saves"])
+                  / totals["views"], 2) if totals["views"] else 0)
+        return {"totals": totals, "per_platform": per_platform,
+                "top_content": top, "best_hours": best_hours}

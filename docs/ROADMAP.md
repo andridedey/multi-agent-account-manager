@@ -1,6 +1,7 @@
 # Roadmap
 
 - [x] CRUD agent + tugas, dashboard, API JSON (v0.1)
+- [x] Dashboard analitik konten: per platform, terlaris, jam posting terbaik (v0.2)
 - [ ] Login pengguna + peran admin/operator
 - [ ] Jadwal tugas berulang (cron per agent)
 - [ ] Notifikasi (WhatsApp/email) saat tugas selesai/gagal

@@ -48,6 +48,13 @@ def make_handler(manager: Manager):
                         return self._send(200, manager.list_agents())
                     if method == "POST":
                         return self._send(201, manager.create_agent(self._body()))
+                if method == "GET" and path == "/api/analytics":
+                    return self._send(200, manager.analytics())
+                if path == "/api/metrics":
+                    if method == "GET":
+                        return self._send(200, manager.list_metrics())
+                    if method == "POST":
+                        return self._send(201, manager.add_metric(self._body()))
                 if path == "/api/tasks":
                     if method == "GET":
                         return self._send(200, manager.list_tasks())

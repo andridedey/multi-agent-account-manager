@@ -36,6 +36,22 @@ class ManagerTest(unittest.TestCase):
         self.assertEqual(summary["total_agents"], 1)
         self.assertEqual(summary["tasks"]["selesai"], 1)
 
+    def test_analytics(self):
+        self.m.add_metric({"platform": "instagram", "title": "Peringatan dini",
+                           "posted_at": "2026-12-04T19:00", "views": 1000,
+                           "reach": 800, "likes": 100, "comments": 10,
+                           "shares": 20, "saves": 30})
+        self.m.add_metric({"platform": "tiktok", "title": "Tas siaga",
+                           "posted_at": "2026-12-04T07:00", "views": 500,
+                           "likes": 50})
+        a = self.m.analytics()
+        self.assertEqual(a["totals"]["views"], 1500)
+        self.assertEqual(a["top_content"][0]["title"], "Peringatan dini")
+        self.assertEqual(a["best_hours"][0]["hour"], 19)
+        self.assertEqual(a["per_platform"][0]["platform"], "instagram")
+        with self.assertRaises(ValueError):
+            self.m.add_metric({"platform": "myspace", "title": "X"})
+
     def test_task_unknown_agent_rejected(self):
         with self.assertRaises(ValueError):
             self.m.create_task({"title": "X", "agent_id": 999})

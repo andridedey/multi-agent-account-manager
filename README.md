@@ -16,6 +16,13 @@ gampang diunggah ke GitHub.
   (antre, berjalan, selesai, gagal), prioritas, tenggat.
 - **Dashboard** — ringkasan jumlah agent per status, tugas per status,
   daftar agent dan tugas terbaru.
+- **Analitik konten** — catat angka asli dari Insight Instagram, Facebook,
+  TikTok, YouTube, website: views, jangkauan, suka, komentar, dibagikan,
+  disimpan. Dashboard menghitung total, performa per platform, konten
+  terlaris, engagement rate, dan jam posting terbaik. Ini cara sah
+  menaikkan viewers: posting format yang terbukti bekerja, di jam yang
+  terbukti ramai. (Tidak ada bot views palsu — itu melanggar aturan
+  platform dan membahayakan akun resmi.)
 - **API JSON** — semua data bisa diakses lewat REST sederhana.
 - **Keamanan dasar** — kata sandi/API key agent tidak pernah disimpan
   sebagai teks biasa; kolom `credential_ref` hanya menyimpan *referensi*
@@ -44,6 +51,8 @@ Buka `http://127.0.0.1:8765` untuk dashboard.
 | PUT | `/api/tasks/{id}` | Ubah tugas/status |
 | DELETE | `/api/tasks/{id}` | Hapus tugas |
 | GET | `/api/summary` | Ringkasan dashboard |
+| GET/POST | `/api/metrics` | Daftar / catat metrik konten |
+| GET | `/api/analytics` | Analitik: total, per platform, terlaris, jam terbaik |
 
 Contoh:
 

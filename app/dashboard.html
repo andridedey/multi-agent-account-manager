@@ -54,6 +54,28 @@
     <table><thead><tr><th>Tugas</th><th>Agent</th><th>Prioritas</th><th>Status</th></tr></thead>
     <tbody id="tasks"></tbody></table>
   </section>
+  <section>
+    <h2>Analitik Konten</h2>
+    <p>Catat angka asli dari Insight tiap platform. Dari sini terlihat platform
+    terkuat, konten terlaris, dan jam posting terbaik — cara sah menaikkan viewers.</p>
+    <form id="metricForm">
+      <select name="platform"><option>instagram</option><option>facebook</option>
+      <option>tiktok</option><option>youtube</option><option>website</option></select>
+      <input name="title" placeholder="Judul konten" required>
+      <input name="posted_at" type="datetime-local" title="Waktu posting">
+      <input name="views" type="number" min="0" placeholder="Views">
+      <input name="reach" type="number" min="0" placeholder="Jangkauan">
+      <input name="likes" type="number" min="0" placeholder="Suka">
+      <input name="comments" type="number" min="0" placeholder="Komentar">
+      <input name="shares" type="number" min="0" placeholder="Dibagikan">
+      <input name="saves" type="number" min="0" placeholder="Disimpan">
+      <button>Catat Metrik</button>
+    </form>
+    <div id="analytics"></div>
+    <table><thead><tr><th>Platform</th><th>Konten</th><th>Views</th><th>Jangkauan</th>
+    <th>Suka</th><th>Komentar</th><th>Dibagikan</th></tr></thead>
+    <tbody id="metrics"></tbody></table>
+  </section>
 </main>
 <script>
 const $=s=>document.querySelector(s);
@@ -81,7 +103,25 @@ $('#taskForm').onsubmit=async e=>{e.preventDefault();
   if(!d.agent_id)delete d.agent_id;else d.agent_id=Number(d.agent_id);
   await api('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
   e.target.reset();refresh()};
-refresh();
+async function refreshAnalytics(){
+  const [a,metrics]=await Promise.all([api('/api/analytics'),api('/api/metrics')]);
+  const t=a.totals;
+  const hours=a.best_hours.map(h=>`${String(h.hour).padStart(2,'0')}.00 (rata-rata ${h.avg_views} views, ${h.posts} konten)`).join('<br>')||'belum ada data jam posting';
+  const platforms=a.per_platform.map(p=>`${p.platform}: ${p.views} views dari ${p.posts} konten (rata-rata ${p.avg_views})`).join('<br>')||'belum ada data';
+  $('#analytics').innerHTML=`<p><b>Total:</b> ${t.posts} konten, ${t.views} views,
+    jangkauan ${t.reach}, engagement ${t.engagement_rate}%</p>
+    <p><b>Per platform</b><br>${platforms}</p>
+    <p><b>Jam posting terbaik</b><br>${hours}</p>`;
+  $('#metrics').innerHTML=metrics.map(m=>`<tr><td>${m.platform}</td><td>${m.title}</td>
+    <td>${m.views}</td><td>${m.reach}</td><td>${m.likes}</td><td>${m.comments}</td>
+    <td>${m.shares}</td></tr>`).join('');
+}
+$('#metricForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  for(const k of ['views','reach','likes','comments','shares','saves'])d[k]=Number(d[k]||0);
+  await api('/api/metrics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  e.target.reset();refreshAnalytics()};
+refresh();refreshAnalytics();
 </script>
 </body>
 </html>
