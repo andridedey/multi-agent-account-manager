@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi Agent Account Manager</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f4f7fb;color:#1f2937}
+  header{background:linear-gradient(90deg,#0e2f5c,#123c73 55%,#1b4f8a);color:#fff;
+         padding:18px 24px;border-bottom:3px solid #f58220}
+  main{max-width:1000px;margin:24px auto;padding:0 16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 4px 18px rgba(18,60,115,.10);
+        border-top:4px solid #f58220}
+  .card b{font-size:28px;color:#123c73}
+  section{background:#fff;border-radius:14px;padding:18px;margin-top:18px;
+          box-shadow:0 4px 18px rgba(18,60,115,.08)}
+  table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb}
+  th{color:#123c73}.badge{background:#fff3e6;color:#c25e00;border-radius:999px;padding:2px 10px;font-size:13px}
+  form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  input,select,button{padding:9px 12px;border-radius:10px;border:1px solid #cbd5e1;font:inherit}
+  button{background:linear-gradient(90deg,#fb923c,#f97316,#ea580c);color:#fff;border:0;cursor:pointer;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1 style="margin:0">Multi Agent Account Manager</h1>
+<p style="margin:4px 0 0">Kelola banyak akun AI/agent dan tugasnya dalam satu tempat.</p></header>
+<main>
+  <div class="cards" id="cards"></div>
+
+  <section>
+    <h2>Agent</h2>
+    <form id="agentForm">
+      <input name="name" placeholder="Nama agent" required>
+      <input name="role" placeholder="Peran">
+      <input name="provider" placeholder="Provider/model">
+      <select name="status"><option>aktif</option><option>sibuk</option>
+      <option>istirahat</option><option>nonaktif</option></select>
+      <button>Tambah Agent</button>
+    </form>
+    <table><thead><tr><th>Nama</th><th>Peran</th><th>Provider</th><th>Status</th></tr></thead>
+    <tbody id="agents"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Tugas</h2>
+    <form id="taskForm">
+      <input name="title" placeholder="Judul tugas" required>
+      <select name="agent_id" id="taskAgent"><option value="">— belum ditugaskan —</option></select>
+      <select name="priority"><option>normal</option><option>rendah</option>
+      <option>tinggi</option><option>darurat</option></select>
+      <button>Buat Tugas</button>
+    </form>
+    <table><thead><tr><th>Tugas</th><th>Agent</th><th>Prioritas</th><th>Status</th></tr></thead>
+    <tbody id="tasks"></tbody></table>
+  </section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+async function api(path,opt){const r=await fetch(path,opt);return r.json()}
+async function refresh(){
+  const [sum,agents,tasks]=await Promise.all([api('/api/summary'),api('/api/agents'),api('/api/tasks')]);
+  $('#cards').innerHTML=[
+    ['Total Agent',sum.total_agents],['Agent Aktif',sum.agents.aktif],
+    ['Total Tugas',sum.total_tasks],['Tugas Berjalan',sum.tasks.berjalan],
+    ['Tugas Selesai',sum.tasks.selesai]
+  ].map(([k,v])=>`<div class="card"><b>${v}</b><div>${k}</div></div>`).join('');
+  $('#agents').innerHTML=agents.map(a=>`<tr><td>${a.name}</td><td>${a.role}</td>
+    <td>${a.provider}</td><td><span class="badge">${a.status}</span></td></tr>`).join('');
+  $('#taskAgent').innerHTML='<option value="">— belum ditugaskan —</option>'+
+    agents.map(a=>`<option value="${a.id}">${a.name}</option>`).join('');
+  $('#tasks').innerHTML=tasks.map(t=>`<tr><td>${t.title}</td><td>${t.agent_name||'-'}</td>
+    <td>${t.priority}</td><td><span class="badge">${t.status}</span></td></tr>`).join('');
+}
+$('#agentForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  await api('/api/agents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  e.target.reset();refresh()};
+$('#taskForm').onsubmit=async e=>{e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  if(!d.agent_id)delete d.agent_id;else d.agent_id=Number(d.agent_id);
+  await api('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  e.target.reset();refresh()};
+refresh();
+</script>
+</body>
+</html>
